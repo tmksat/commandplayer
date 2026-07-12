@@ -29,10 +29,11 @@ def load_tkinter():
 
 
 class CommandPlayer:
-    def __init__(self, master):
+    def __init__(self, master, commands_file="commands.json"):
         self.master = master
         self.master.title(f"commandplayer {__version__}")
         self.context_menu_visible = False
+        self.commands_file = commands_file
 
         self.load_commands_from_file()
 
@@ -218,19 +219,19 @@ class CommandPlayer:
         self.create_command_buttons()
         window.destroy()
 
-    def save_commands_to_file(self, filename='commands.json'):
-        with open(filename, 'w', encoding='utf-8') as f:
+    def save_commands_to_file(self):
+        with open(self.commands_file, 'w', encoding='utf-8') as f:
             json.dump(self.commands, f, indent=4, ensure_ascii=False)
             f.write("\n")
 
-    def load_commands_from_file(self, filename='commands.json'):
+    def load_commands_from_file(self):
         try:
-            with open(filename, 'r', encoding='utf-8') as f:
+            with open(self.commands_file, 'r', encoding='utf-8') as f:
                 self.commands = json.load(f)
         except FileNotFoundError:
             self.commands = [{'name': f'Command {i+1}', 'command': cmd}
                              for i, cmd in enumerate(["ls", "pwd", "date", "whoami", "uname -a"])]
-            self.save_commands_to_file(filename)
+            self.save_commands_to_file()
 
     def clear_output(self):
         self.response_area.delete(1.0, tk.END)
@@ -317,11 +318,17 @@ def main():
         action="version",
         version=f"%(prog)s {__version__}",
     )
-    parser.parse_args()
+    parser.add_argument(
+        "-c",
+        "--commands-file",
+        default="commands.json",
+        help="Path to the commands JSON file.",
+    )
+    args = parser.parse_args()
 
     load_tkinter()
     root = tk.Tk()
-    CommandPlayer(root)
+    CommandPlayer(root, commands_file=args.commands_file)
     root.mainloop()
 
 
