@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "commandplayer"
+description = "A customizable GUI-based command execution tool."
+readme = "README.md"
+requires-python = ">=3.8"
+license = {file = "LICENSE"}
+dynamic = ["version"]
+authors = [
+    {name = "Tomoki Sato"},
+]
+keywords = ["command", "gui", "tkinter"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: X11 Applications",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/tmksat/commandplayer"
+Repository = "https://github.com/tmksat/commandplayer"
+
+[project.scripts]
+commandplayer = "commandplayer.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["commandplayer*"]
+
+[tool.setuptools.dynamic]
+version = {attr = "commandplayer.__version__"}
