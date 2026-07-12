@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-import tkinter as tk
-from tkinter import ttk, simpledialog, messagebox
+"""CommandPlayer command-line entry point."""
+
+import argparse
 import subprocess
 import json
 import threading
@@ -10,6 +11,21 @@ import os
 import pty
 import select
 import time
+
+from commandplayer import __version__
+
+tk = None
+ttk = None
+simpledialog = None
+messagebox = None
+
+
+def load_tkinter():
+    """Load Tkinter only when the GUI is started."""
+    global tk, ttk, simpledialog, messagebox
+
+    import tkinter as tk
+    from tkinter import ttk, simpledialog, messagebox
 
 
 class CommandPlayer:
@@ -289,7 +305,25 @@ class CommandPlayer:
             pass
 
 
-if __name__ == "__main__":
+def main():
+    """Run the command-line entry point."""
+    parser = argparse.ArgumentParser(
+        prog="commandplayer",
+        description="Run the CommandPlayer GUI.",
+    )
+    parser.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    parser.parse_args()
+
+    load_tkinter()
     root = tk.Tk()
-    app = CommandPlayer(root)
+    CommandPlayer(root)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
