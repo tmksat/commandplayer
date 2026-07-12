@@ -29,6 +29,7 @@ Pythonで開発されており、Tkinterを使用してユーザーフレンド�
 
 - Python 3.6以上
 - Tkinter（通常はPythonに標準で含まれています）
+- Linuxでは事前に`sudo apt install python3-tk`を実行してください
 
 
 

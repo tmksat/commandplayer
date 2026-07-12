@@ -29,6 +29,7 @@ This tool helps you efficiently manage and execute frequently used commands and 
 
 - Python 3.6 or higher
 - Tkinter (usually included with Python by default)
+- On Linux, install Tkinter in advance with `sudo apt install python3-tk`
 
 
 

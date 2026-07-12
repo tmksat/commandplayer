@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-import tkinter as tk
-from tkinter import ttk, simpledialog, messagebox
+"""CommandPlayer command-line entry point."""
+
+import argparse
 import subprocess
 import json
 import threading
@@ -11,11 +12,27 @@ import pty
 import select
 import time
 
+from commandplayer import __version__
+
+tk = None
+ttk = None
+simpledialog = None
+messagebox = None
+
+
+def load_tkinter():
+    """Load Tkinter only when the GUI is started."""
+    global tk, ttk, simpledialog, messagebox
+
+    import tkinter as tk
+    from tkinter import ttk, simpledialog, messagebox
+
 
 class CommandPlayer:
     def __init__(self, master):
         self.master = master
-        self.master.title("commandplayer")
+        self.master.title(f"commandplayer {__version__}")
+        self.context_menu_visible = False
 
         self.load_commands_from_file()
 
@@ -25,7 +42,7 @@ class CommandPlayer:
         self.processes = {}
         self.threads = {}
         self.queues = {}
-        self.output_buffer = []  # 出力をバッファリングするリスト
+        self.output_buffer = []  # Buffer command output before rendering.
 
     def create_widgets(self):
         self.button_frame = ttk.Frame(self.master)
@@ -61,11 +78,12 @@ class CommandPlayer:
             self.control_frame, text="Exit", command=self.on_exit)
         self.exit_btn.pack(side=tk.RIGHT, padx=5)
 
-        # 右クリックメニュー
+        # Context menu for copying selected output text.
         self.menu = tk.Menu(self.master, tearoff=0)
         self.menu.add_command(label="Copy", command=self.copy_selected_text)
-        # 右クリックメニューのバインディングを変更
-        self.response_area.bind("<Button-2>", self.focus_and_show_context_menu)
+        self.response_area.bind(
+            "<Button-3>", self.show_context_menu_for_selected_text)
+        self.master.bind_all("<ButtonPress>", self.hide_context_menu, add="+")
 
     def configure_layout(self):
         self.master.grid_columnconfigure(1, weight=1)
@@ -130,6 +148,7 @@ class CommandPlayer:
                 rlist, _, _ = select.select([fd], [], [], 0.1)
                 if rlist:
                     output = os.read(fd, 1024).decode(errors='replace')
+                    output = output.replace("\r\n", "\n").replace("\r", "")
                     if output:
                         q.put(output)
                     else:
@@ -139,7 +158,7 @@ class CommandPlayer:
             except (OSError, ValueError):
                 break
         os.close(fd)
-        q.put(None)  # シグナルとして None を送信
+        q.put(None)  # Use None as the process-finished signal.
 
     def update_output(self, index):
         if index not in self.queues:
@@ -148,20 +167,20 @@ class CommandPlayer:
         try:
             while True:
                 data = self.queues[index].get_nowait()
-                if data is None:  # プロセスが終了したことを示す
+                if data is None:  # The process has finished.
                     self.output_buffer.append("\nProcess finished\n")
                     break
                 self.output_buffer.append(data)
         except queue.Empty:
             pass
 
-        # 一定間隔（100ミリ秒）でテキストエリアを更新
+        # Refresh the text area at a fixed interval.
         if self.output_buffer:
             self.response_area.insert(tk.END, ''.join(self.output_buffer))
             self.response_area.see(tk.END)
             self.output_buffer.clear()
         self.master.after(
-            100, lambda: self.update_output(index))   # 次の更新をスケジュール
+            100, lambda: self.update_output(index))   # Schedule the next update.
 
     def kill_command(self, index):
         if index in self.processes:
@@ -200,16 +219,18 @@ class CommandPlayer:
         window.destroy()
 
     def save_commands_to_file(self, filename='commands.json'):
-        with open(filename, 'w') as f:
-            json.dump(self.commands, f)
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(self.commands, f, indent=4, ensure_ascii=False)
+            f.write("\n")
 
     def load_commands_from_file(self, filename='commands.json'):
         try:
-            with open(filename, 'r') as f:
+            with open(filename, 'r', encoding='utf-8') as f:
                 self.commands = json.load(f)
         except FileNotFoundError:
             self.commands = [{'name': f'Command {i+1}', 'command': cmd}
                              for i, cmd in enumerate(["ls", "pwd", "date", "whoami", "uname -a"])]
+            self.save_commands_to_file(filename)
 
     def clear_output(self):
         self.response_area.delete(1.0, tk.END)
@@ -240,21 +261,69 @@ class CommandPlayer:
 
     def show_context_menu(self, event):
         try:
+            self.context_menu_visible = True
             self.menu.tk_popup(event.x_root, event.y_root)
         finally:
             self.menu.grab_release()
+
+    def hide_context_menu(self, event=None):
+        if not self.context_menu_visible:
+            return None
+        if event is not None and event.widget == self.menu:
+            return None
+
+        self.menu.unpost()
+        self.context_menu_visible = False
+        return None
+
+    def show_context_menu_for_selected_text(self, event):
+        if not self.is_selected_text_at(event):
+            return None
+
+        self.response_area.focus_set()
+        self.show_context_menu(event)
+        return "break"
+
+    def is_selected_text_at(self, event):
+        try:
+            click_index = self.response_area.index(f"@{event.x},{event.y}")
+            return (
+                self.response_area.compare(
+                    click_index, ">=", tk.SEL_FIRST)
+                and self.response_area.compare(click_index, "<=", tk.SEL_LAST)
+            )
+        except tk.TclError:
+            return False
 
     def copy_selected_text(self):
         try:
             selected_text = self.response_area.get(tk.SEL_FIRST, tk.SEL_LAST)
             self.master.clipboard_clear()
             self.master.clipboard_append(selected_text)
+            self.hide_context_menu()
         except tk.TclError:
-            # 選択されたテキストがない場合
             pass
 
 
-if __name__ == "__main__":
+def main():
+    """Run the command-line entry point."""
+    parser = argparse.ArgumentParser(
+        prog="commandplayer",
+        description="Run the CommandPlayer GUI.",
+    )
+    parser.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    parser.parse_args()
+
+    load_tkinter()
     root = tk.Tk()
-    app = CommandPlayer(root)
+    CommandPlayer(root)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
