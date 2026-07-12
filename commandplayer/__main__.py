@@ -148,7 +148,7 @@ class CommandPlayer:
             argument_entry = ttk.Entry(
                 btn_frame,
                 textvariable=argument_entry_var,
-                width=24,
+                width=8,
             )
             argument_entry.pack(side=tk.LEFT, padx=(0, 5), fill=tk.X,
                                 expand=True)
