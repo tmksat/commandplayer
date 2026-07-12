@@ -203,16 +203,18 @@ class CommandPlayer:
         window.destroy()
 
     def save_commands_to_file(self, filename='commands.json'):
-        with open(filename, 'w') as f:
-            json.dump(self.commands, f)
+        with open(filename, 'w', encoding='utf-8') as f:
+            json.dump(self.commands, f, indent=4, ensure_ascii=False)
+            f.write("\n")
 
     def load_commands_from_file(self, filename='commands.json'):
         try:
-            with open(filename, 'r') as f:
+            with open(filename, 'r', encoding='utf-8') as f:
                 self.commands = json.load(f)
         except FileNotFoundError:
             self.commands = [{'name': f'Command {i+1}', 'command': cmd}
                              for i, cmd in enumerate(["ls", "pwd", "date", "whoami", "uname -a"])]
+            self.save_commands_to_file(filename)
 
     def clear_output(self):
         self.response_area.delete(1.0, tk.END)
