@@ -54,6 +54,15 @@ class CommandPlayer:
         self.commands_file = commands_file
 
         self.load_commands_from_file()
+        self.command_argument_enabled = {
+            i: bool(command.get('argument_enabled', False))
+            for i, command in enumerate(self.commands)
+        }
+        self.command_arguments = {
+            i: str(command.get('arguments') or "")
+            for i, command in enumerate(self.commands)
+        }
+        self.argument_entries = {}
 
         self.create_widgets()
         self.configure_layout()
@@ -111,14 +120,52 @@ class CommandPlayer:
     def create_command_buttons(self):
         for widget in self.button_frame.winfo_children():
             widget.destroy()
+        self.argument_entries = {}
 
         for i, command in enumerate(self.commands):
             btn_frame = ttk.Frame(self.button_frame)
             btn_frame.grid(row=i, column=0, padx=5, pady=5, sticky="ew")
 
             btn = ttk.Button(
-                btn_frame, text=command['name'], command=lambda x=i: self.execute_command(x))
+                btn_frame,
+                text=command['name'],
+                command=lambda x=i: self.execute_command(x),
+            )
             btn.pack(side=tk.LEFT, padx=(0, 5))
+
+            argument_enabled_var = tk.BooleanVar(
+                value=self.command_argument_enabled.get(i, False))
+            argument_entry_var = tk.StringVar(
+                value=self.command_arguments.get(i, ""))
+            argument_check = ttk.Checkbutton(
+                btn_frame,
+                text="Args",
+                variable=argument_enabled_var,
+                command=lambda x=i: self._update_argument_entry_state(x),
+            )
+            argument_check.pack(side=tk.LEFT, padx=(0, 5))
+
+            argument_entry = ttk.Entry(
+                btn_frame,
+                textvariable=argument_entry_var,
+                width=24,
+            )
+            argument_entry.pack(side=tk.LEFT, padx=(0, 5), fill=tk.X,
+                                expand=True)
+            self.argument_entries[i] = argument_entry
+
+            argument_enabled_var.trace_add(
+                "write",
+                lambda *_, x=i, var=argument_enabled_var:
+                    self._update_argument_enabled(x, var.get()),
+            )
+            argument_entry_var.trace_add(
+                "write",
+                lambda *_, x=i, var=argument_entry_var:
+                    self._update_command_arguments(x, var.get()),
+            )
+            self.command_argument_enabled[i] = argument_enabled_var.get()
+            self.command_arguments[i] = argument_entry_var.get()
 
             kill_btn = ttk.Button(btn_frame, text="Kill",
                                   command=lambda x=i: self.kill_command(x))
@@ -127,6 +174,47 @@ class CommandPlayer:
             edit_btn = ttk.Button(btn_frame, text="Edit",
                                   command=lambda x=i: self.edit_command(x))
             edit_btn.pack(side=tk.LEFT, padx=(5, 0))
+
+            self._update_argument_entry_state(i)
+
+    def _update_argument_enabled(self, index, enabled):
+        self.command_argument_enabled[index] = enabled
+        self._save_command_argument_options(index)
+        self._update_argument_entry_state(index)
+
+    def _update_command_arguments(self, index, arguments):
+        self.command_arguments[index] = arguments
+        self._save_command_argument_options(index)
+
+    def _save_command_argument_options(self, index):
+        if index >= len(self.commands):
+            return
+
+        self.commands[index]['argument_enabled'] = (
+            self.command_argument_enabled.get(index, False)
+        )
+        self.commands[index]['arguments'] = self.command_arguments.get(
+            index, "")
+        self.save_commands_to_file()
+
+    def _update_argument_entry_state(self, index):
+        argument_entry = self.argument_entries.get(index)
+        if argument_entry is None:
+            return
+
+        enabled = self.command_argument_enabled.get(index, False)
+        argument_entry.configure(state=tk.NORMAL if enabled else tk.DISABLED)
+
+    def _build_command(self, index):
+        command = self.commands[index]['command']
+        if not self.command_argument_enabled.get(index, False):
+            return command
+
+        arguments = self.command_arguments.get(index, "").strip()
+        if not arguments:
+            return command
+
+        return f"{command} {arguments}"
 
     def execute_command(self, index):
         if index in self.processes:
@@ -139,14 +227,21 @@ class CommandPlayer:
                 del self.queues[index]
                 del self.threads[index]
 
-        self.output_buffer.append(
-            f"\nExecuting command: {self.commands[index]['command']}\n")
+        command = self._build_command(index)
+
+        self.output_buffer.append(f"\nExecuting command: {command}\n")
 
         master_fd, slave_fd = pty.openpty()
         _set_pty_window_size(slave_fd)
 
-        process = subprocess.Popen(self.commands[index]['command'], shell=True,
-                                   stdout=slave_fd, stderr=slave_fd, stdin=slave_fd, preexec_fn=os.setsid)
+        process = subprocess.Popen(
+            command,
+            shell=True,
+            stdout=slave_fd,
+            stderr=slave_fd,
+            stdin=slave_fd,
+            preexec_fn=os.setsid,
+        )
         self.processes[index] = process
 
         os.close(slave_fd)
@@ -233,12 +328,25 @@ class CommandPlayer:
         save_btn.grid(row=2, column=1, pady=5)
 
     def save_command(self, index, new_name, new_command, window):
-        self.commands[index] = {'name': new_name, 'command': new_command}
+        self.commands[index] = {
+            'name': new_name,
+            'command': new_command,
+            'argument_enabled': self.command_argument_enabled.get(
+                index, False),
+            'arguments': self.command_arguments.get(index, ""),
+        }
         self.save_commands_to_file()
         self.create_command_buttons()
         window.destroy()
 
     def save_commands_to_file(self):
+        if hasattr(self, 'command_argument_enabled'):
+            for index, command in enumerate(self.commands):
+                command['argument_enabled'] = (
+                    self.command_argument_enabled.get(index, False)
+                )
+                command['arguments'] = self.command_arguments.get(index, "")
+
         with open(self.commands_file, 'w', encoding='utf-8') as f:
             json.dump(self.commands, f, indent=4, ensure_ascii=False)
             f.write("\n")
@@ -247,10 +355,31 @@ class CommandPlayer:
         try:
             with open(self.commands_file, 'r', encoding='utf-8') as f:
                 self.commands = json.load(f)
+            if self._normalize_commands():
+                self.save_commands_to_file()
         except FileNotFoundError:
-            self.commands = [{'name': f'Command {i+1}', 'command': cmd}
-                             for i, cmd in enumerate(["ls", "pwd", "date", "whoami", "uname -a"])]
+            self.commands = [
+                {
+                    'name': f'Command {i+1}',
+                    'command': cmd,
+                    'argument_enabled': False,
+                    'arguments': "",
+                }
+                for i, cmd in enumerate(
+                    ["ls", "pwd", "date", "whoami", "uname -a"])
+            ]
             self.save_commands_to_file()
+
+    def _normalize_commands(self):
+        changed = False
+        for command in self.commands:
+            if 'argument_enabled' not in command:
+                command['argument_enabled'] = False
+                changed = True
+            if 'arguments' not in command:
+                command['arguments'] = ""
+                changed = True
+        return changed
 
     def clear_output(self):
         self.response_area.delete(1.0, tk.END)
@@ -258,13 +387,22 @@ class CommandPlayer:
     def add_button(self):
         new_name = simpledialog.askstring("Add Button", "Enter button name:")
         if new_name:
-            self.commands.append({'name': new_name, 'command': ''})
+            self.commands.append({
+                'name': new_name,
+                'command': '',
+                'argument_enabled': False,
+                'arguments': "",
+            })
             self.save_commands_to_file()
             self.create_command_buttons()
 
     def remove_button(self):
         if len(self.commands) > 1:
+            removed_index = len(self.commands) - 1
             self.commands.pop()
+            self.command_argument_enabled.pop(removed_index, None)
+            self.command_arguments.pop(removed_index, None)
+            self.argument_entries.pop(removed_index, None)
             self.save_commands_to_file()
             self.create_command_buttons()
         else:
