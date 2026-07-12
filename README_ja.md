@@ -37,17 +37,21 @@ Pythonで開発されており、Tkinterを使用してユーザーフレンド�
 
 ```shell
 $ cd commandplayer
-$ python3 -m venv .
-$ source ./bin/activate
-$ pip3 install -r requrements.txt
-$ python3 -m commandplayer
+$ python3 -m pip install .
 ```
 
+仮想環境を使う場合は、仮想環境を有効化してから`pip install .`を実行してください。
 
 
 ## 使用方法
 
-1. スクリプトを実行します：
+1. インストールされたコマンドを実行します：
+
+```shell
+$ commandplayer
+```
+
+Pythonモジュールとして起動することもできます：
 
 ```shell
 $ python3 -m commandplayer
@@ -70,6 +74,30 @@ $ python3 -m commandplayer
 9. 「Exit」ボタンをクリックしてアプリケーションを終了します。
 
 
+## コマンドラインオプション
+
+インストール済みのバージョンを表示します：
+
+```shell
+$ commandplayer --version
+```
+
+使用するコマンド設定JSONファイルを指定します：
+
+```shell
+$ commandplayer --commands-file /path/to/commands.json
+```
+
+短いオプションも使用できます：
+
+```shell
+$ commandplayer -c /path/to/commands.json
+```
+
+`--commands-file`を省略した場合は、現在の作業ディレクトリにある
+`commands.json`を読み書きします。
+
+
 
 ## 特徴
 
@@ -83,7 +111,9 @@ $ python3 -m commandplayer
 
 ## カスタマイズ
 
-コマンドの設定は`commands.json`ファイルに保存されます。このファイルを直接編集することで、アプリケーション外からもコマンドを管理できます。
+コマンドの設定は、選択された`commands.json`ファイルに保存されます。このファイルを直接編集することで、アプリケーション外からもコマンドを管理できます。
+
+指定したファイルが存在しない場合、commandplayerは起動時にデフォルトのコマンドを含むファイルを作成します。
 
 
 

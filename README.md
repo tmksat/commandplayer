@@ -37,17 +37,21 @@ This tool helps you efficiently manage and execute frequently used commands and 
 
 ```shell
 $ cd commandplayer
-$ python3 -m venv .
-$ source ./bin/activate
-$ pip3 install -r requrements.txt
-$ python3 -m commandplayer
+$ python3 -m pip install .
 ```
 
+If you use a virtual environment, activate it before running `pip install .`.
 
 
 ## Usage
 
-1. Run the script:
+1. Run the installed command:
+
+```shell
+$ commandplayer
+```
+
+You can also run the package as a Python module:
 
 ```shell
 $ python3 -m commandplayer
@@ -70,6 +74,30 @@ $ python3 -m commandplayer
 9. Click the "Exit" button to terminate the application.
 
 
+## Command-line Options
+
+Show the installed version:
+
+```shell
+$ commandplayer --version
+```
+
+Use a specific commands JSON file:
+
+```shell
+$ commandplayer --commands-file /path/to/commands.json
+```
+
+The short option is also available:
+
+```shell
+$ commandplayer -c /path/to/commands.json
+```
+
+When `--commands-file` is omitted, commandplayer reads and writes
+`commands.json` in the current working directory.
+
+
 
 ## Features
 
@@ -83,7 +111,11 @@ $ python3 -m commandplayer
 
 ## Customization
 
-Command settings are saved in the `commands.json` file. You can manage commands from outside the application by directly editing this file.
+Command settings are saved in the selected `commands.json` file. You can
+manage commands from outside the application by directly editing this file.
+
+If the selected file does not exist, commandplayer creates it with default
+commands when the application starts.
 
 
 
