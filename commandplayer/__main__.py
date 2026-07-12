@@ -26,7 +26,7 @@ class CommandPlayer:
         self.processes = {}
         self.threads = {}
         self.queues = {}
-        self.output_buffer = []  # 出力をバッファリングするリスト
+        self.output_buffer = []  # Buffer command output before rendering.
 
     def create_widgets(self):
         self.button_frame = ttk.Frame(self.master)
@@ -142,7 +142,7 @@ class CommandPlayer:
             except (OSError, ValueError):
                 break
         os.close(fd)
-        q.put(None)  # シグナルとして None を送信
+        q.put(None)  # Use None as the process-finished signal.
 
     def update_output(self, index):
         if index not in self.queues:
@@ -151,20 +151,20 @@ class CommandPlayer:
         try:
             while True:
                 data = self.queues[index].get_nowait()
-                if data is None:  # プロセスが終了したことを示す
+                if data is None:  # The process has finished.
                     self.output_buffer.append("\nProcess finished\n")
                     break
                 self.output_buffer.append(data)
         except queue.Empty:
             pass
 
-        # 一定間隔（100ミリ秒）でテキストエリアを更新
+        # Refresh the text area at a fixed interval.
         if self.output_buffer:
             self.response_area.insert(tk.END, ''.join(self.output_buffer))
             self.response_area.see(tk.END)
             self.output_buffer.clear()
         self.master.after(
-            100, lambda: self.update_output(index))   # 次の更新をスケジュール
+            100, lambda: self.update_output(index))   # Schedule the next update.
 
     def kill_command(self, index):
         if index in self.processes:
