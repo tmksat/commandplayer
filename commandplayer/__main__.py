@@ -31,7 +31,7 @@ def load_tkinter():
 class CommandPlayer:
     def __init__(self, master):
         self.master = master
-        self.master.title("commandplayer")
+        self.master.title(f"commandplayer {__version__}")
         self.context_menu_visible = False
 
         self.load_commands_from_file()
