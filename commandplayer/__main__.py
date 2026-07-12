@@ -16,6 +16,7 @@ class CommandPlayer:
     def __init__(self, master):
         self.master = master
         self.master.title("commandplayer")
+        self.context_menu_visible = False
 
         self.load_commands_from_file()
 
@@ -61,11 +62,12 @@ class CommandPlayer:
             self.control_frame, text="Exit", command=self.on_exit)
         self.exit_btn.pack(side=tk.RIGHT, padx=5)
 
-        # 右クリックメニュー
+        # Context menu for copying selected output text.
         self.menu = tk.Menu(self.master, tearoff=0)
         self.menu.add_command(label="Copy", command=self.copy_selected_text)
-        # 右クリックメニューのバインディングを変更
-        self.response_area.bind("<Button-2>", self.focus_and_show_context_menu)
+        self.response_area.bind(
+            "<Button-3>", self.show_context_menu_for_selected_text)
+        self.master.bind_all("<ButtonPress>", self.hide_context_menu, add="+")
 
     def configure_layout(self):
         self.master.grid_columnconfigure(1, weight=1)
@@ -130,6 +132,7 @@ class CommandPlayer:
                 rlist, _, _ = select.select([fd], [], [], 0.1)
                 if rlist:
                     output = os.read(fd, 1024).decode(errors='replace')
+                    output = output.replace("\r\n", "\n").replace("\r", "")
                     if output:
                         q.put(output)
                     else:
@@ -240,17 +243,47 @@ class CommandPlayer:
 
     def show_context_menu(self, event):
         try:
+            self.context_menu_visible = True
             self.menu.tk_popup(event.x_root, event.y_root)
         finally:
             self.menu.grab_release()
+
+    def hide_context_menu(self, event=None):
+        if not self.context_menu_visible:
+            return None
+        if event is not None and event.widget == self.menu:
+            return None
+
+        self.menu.unpost()
+        self.context_menu_visible = False
+        return None
+
+    def show_context_menu_for_selected_text(self, event):
+        if not self.is_selected_text_at(event):
+            return None
+
+        self.response_area.focus_set()
+        self.show_context_menu(event)
+        return "break"
+
+    def is_selected_text_at(self, event):
+        try:
+            click_index = self.response_area.index(f"@{event.x},{event.y}")
+            return (
+                self.response_area.compare(
+                    click_index, ">=", tk.SEL_FIRST)
+                and self.response_area.compare(click_index, "<=", tk.SEL_LAST)
+            )
+        except tk.TclError:
+            return False
 
     def copy_selected_text(self):
         try:
             selected_text = self.response_area.get(tk.SEL_FIRST, tk.SEL_LAST)
             self.master.clipboard_clear()
             self.master.clipboard_append(selected_text)
+            self.hide_context_menu()
         except tk.TclError:
-            # 選択されたテキストがない場合
             pass
 
 
