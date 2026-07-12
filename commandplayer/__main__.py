@@ -2,6 +2,7 @@
 """CommandPlayer command-line entry point."""
 
 import argparse
+import fcntl
 import subprocess
 import json
 import threading
@@ -10,6 +11,8 @@ import signal
 import os
 import pty
 import select
+import struct
+import termios
 import time
 
 from commandplayer import __version__
@@ -19,6 +22,9 @@ ttk = None
 simpledialog = None
 messagebox = None
 
+_PTY_ROWS = 24
+_PTY_COLUMNS = 120
+
 
 def load_tkinter():
     """Load Tkinter only when the GUI is started."""
@@ -26,6 +32,18 @@ def load_tkinter():
 
     import tkinter as tk
     from tkinter import ttk, simpledialog, messagebox
+
+
+def _set_pty_window_size(fd: int) -> None:
+    """Set a stable pseudo-terminal size for width-aware commands."""
+    try:
+        fcntl.ioctl(
+            fd,
+            termios.TIOCSWINSZ,
+            struct.pack("HHHH", _PTY_ROWS, _PTY_COLUMNS, 0, 0),
+        )
+    except OSError:
+        pass
 
 
 class CommandPlayer:
@@ -125,6 +143,7 @@ class CommandPlayer:
             f"\nExecuting command: {self.commands[index]['command']}\n")
 
         master_fd, slave_fd = pty.openpty()
+        _set_pty_window_size(slave_fd)
 
         process = subprocess.Popen(self.commands[index]['command'], shell=True,
                                    stdout=slave_fd, stderr=slave_fd, stdin=slave_fd, preexec_fn=os.setsid)
