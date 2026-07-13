@@ -1,0 +1,7 @@
+.codex/ export-ignore
+.github/ export-ignore
+.vscode/ export-ignore
+.agents/ export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+test/ export-ignore
